@@ -27,11 +27,18 @@ def png(color):
 
 def test_pages_and_health(client):
     r = client.get("/")
-    assert r.status_code == 200 and b"Does this outfit work?" in r.data
+    assert r.status_code == 200 and b"makes or breaks your outfit" in r.data
     assert r.headers["Cache-Control"] == "no-cache"
     assert client.get("/static/examples/examples.json").status_code == 200
     h = client.get("/health").get_json()
     assert h["checkpoint_loaded"] and h["temperature"] > 0
+
+
+def test_not_found_pages(client):
+    r = client.get("/no-such-page")
+    assert r.status_code == 404 and b"doesn't exist" in r.data
+    r = client.get("/api/no-such-endpoint")
+    assert r.status_code == 404 and r.get_json()["error"]
 
 
 def test_embed_then_score(client):

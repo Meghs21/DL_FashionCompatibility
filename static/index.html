@@ -3,191 +3,286 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ethereal Atelier · Does this outfit work?</title>
-  <meta name="description" content="Upload the pieces of an outfit and a model trained on 34,000 real outfits scores how well they go together. Find your best combinations and the piece that completes a look.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231d1b18'/%3E%3Ctext x='16' y='22' font-size='17' font-family='Georgia' fill='%23f3ece2' text-anchor='middle'%3EE%3C/text%3E%3C/svg%3E">
+  <title>Ethereal Atelier · Know which piece makes or breaks your outfit</title>
+  <meta name="description" content="Add photos of two to six clothing pieces. A model trained on 34,000 real outfits scores them together and shows what each piece adds. Free, no sign up, photos never stored.">
+  <link rel="canonical" href="https://outfit-compatibility.onrender.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://outfit-compatibility.onrender.com/">
+  <meta property="og:title" content="Know which piece makes or breaks your outfit">
+  <meta property="og:description" content="A model trained on 34,000 real outfits scores your pieces together and shows what each one adds. 92.5 AUC on 30,290 test outfits.">
+  <meta property="og:image" content="https://outfit-compatibility.onrender.com/static/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Know which piece makes or breaks your outfit">
+  <meta name="twitter:description" content="A model trained on 34,000 real outfits scores your pieces together and shows what each one adds.">
+  <meta name="twitter:image" content="https://outfit-compatibility.onrender.com/static/og.png">
+  <meta name="theme-color" content="#FAF7F2">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d1b18'/%3E%3Ctext x='16' y='22' font-size='17' font-family='Arial' font-weight='600' fill='%23faf7f2' text-anchor='middle'%3EE%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css?v=4">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+  <link rel="stylesheet" href="/static/styles.css?v=5">
+  <script type="application/ld+json" id="faq-schema"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="topbar">
-    <a class="brand" href="#check" aria-label="Ethereal Atelier home">
-      <span class="brand-mark" aria-hidden="true">E</span>
-      <span class="brand-name">Ethereal Atelier</span>
-    </a>
-    <nav class="tabs" role="tablist" aria-label="Tools">
-      <a role="tab" href="#check" data-tab="check">Check an outfit</a>
-      <a role="tab" href="#combos" data-tab="combos">Best combinations</a>
-      <a role="tab" href="#complete" data-tab="complete">Complete a look</a>
-      <a role="tab" href="#how" data-tab="how">How it works</a>
+
+  <!-- ============================================================ NAV -->
+  <header class="nav-wrap">
+    <nav class="nav" aria-label="Main">
+      <a class="brand" href="#top" aria-label="Ethereal Atelier, back to top">
+        <span class="brand-mark" aria-hidden="true">E</span>
+        <span class="title-3">Ethereal Atelier</span>
+      </a>
+      <div class="nav-links" id="nav-links">
+        <a class="nav-link title-4" href="#check" data-nav="check">Check an outfit</a>
+        <a class="nav-link title-4" href="#combos" data-nav="combos">Combinations</a>
+        <a class="nav-link title-4" href="#complete" data-nav="complete">Complete a look</a>
+        <a class="nav-link title-4" href="#how" data-nav="how">How it works</a>
+      </div>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+        <span></span><span></span>
+      </button>
     </nav>
   </header>
+  <div class="mobile-menu" id="mobile-menu" hidden>
+    <a class="heading-5" href="#check">Check an outfit</a>
+    <a class="heading-5" href="#combos">Combinations</a>
+    <a class="heading-5" href="#complete">Complete a look</a>
+    <a class="heading-5" href="#how">How it works</a>
+    <a class="heading-5" href="#faq">Questions</a>
+  </div>
 
   <main id="main">
-    <!-- ============================================================ CHECK -->
-    <section class="panel" id="panel-check" role="tabpanel" data-panel="check" aria-labelledby="check-title">
-      <div class="intro">
-        <p class="eyebrow">Outfit check</p>
-        <h1 id="check-title">Does this outfit work?</h1>
-        <p class="lede">Add two to six pieces. A model trained on 34,000 real outfits scores them together and shows what each piece adds or takes away.</p>
-        <div class="examples" id="check-examples" aria-label="Try an example">
-          <span class="examples-label">Try a real outfit:</span>
-        </div>
-      </div>
-
-      <div class="check-grid">
-        <div>
-          <div class="slots" id="slots"></div>
-          <div class="slot-actions">
-            <button class="btn ghost" id="add-piece" type="button">+ Add another piece</button>
-            <button class="btn ghost" id="clear-check" type="button">Clear all</button>
+    <!-- ============================================================ HOME -->
+    <div data-panel="home">
+      <!-- HERO -->
+      <section class="hero" id="top" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="caption-3 eyebrow">Outfit compatibility model</p>
+          <h1 class="heading-1 hero-title" id="hero-title">Know which piece<br>makes or breaks your outfit</h1>
+          <p class="body-3 muted hero-sub">Add photos of two to six pieces. A model trained on 34,000 real outfits scores them together and shows what each one adds, so you know what to keep and what to swap.</p>
+          <div class="hero-cta">
+            <a class="btn btn-primary button-md" href="#check" id="hero-cta">Check your outfit <span class="ph ph-arrow-down" aria-hidden="true"></span></a>
+            <p class="caption-2 muted">Free · No sign up · Photos never stored</p>
           </div>
-          <p class="hint">Tip: drop photos onto a card, or paste one with Ctrl/⌘&nbsp;V. Product-style photos on a plain background work best.</p>
+          <p class="caption-1 proof"><span class="ph ph-seal-check" aria-hidden="true"></span> 92.5 AUC on 30,290 held out test outfits</p>
         </div>
-
-        <aside class="result card" id="result" aria-live="polite">
-          <div class="result-empty" id="result-empty">
-            <div class="ring ring--empty" aria-hidden="true"><span>?</span></div>
-            <h2>Add at least two pieces</h2>
-            <p>Your score appears here as soon as the second piece is added, and updates instantly when you swap anything.</p>
+        <figure class="hero-visual" aria-label="A real test outfit and its score">
+          <div class="hero-board">
+            <img src="/static/examples/204834283.jpg" alt="Embroidered denim shirt" width="400" height="400">
+            <img src="/static/examples/204832504.jpg" alt="Ripped light jeans" width="400" height="400">
+            <img src="/static/examples/203280734.jpg" alt="Tan lace up block heels" width="400" height="400">
+            <img src="/static/examples/174198862.jpg" alt="Brown leather backpack" width="400" height="400">
           </div>
-          <div class="result-body" id="result-body" hidden>
-            <div class="score-row">
-              <div class="ring" id="ring" role="img" aria-label="Compatibility score">
-                <svg viewBox="0 0 120 120" aria-hidden="true">
-                  <circle class="ring-track" cx="60" cy="60" r="52"/>
-                  <circle class="ring-fill" id="ring-fill" cx="60" cy="60" r="52"/>
-                </svg>
-                <div class="ring-value"><span id="score-num">0</span><small>/100</small></div>
+          <figcaption class="hero-score">
+            <span class="hero-score-num heading-5" id="hero-score">93</span>
+            <span><span class="title-4">These work together</span><br><span class="caption-2 muted">Denim weekend, a real outfit from the test set</span></span>
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- TOOL: CHECK -->
+      <section class="section tool" id="check" aria-labelledby="check-title">
+        <div class="section-head">
+          <h2 class="heading-4" id="check-title">Check your outfit</h2>
+          <p class="body-3 muted">Click a card to add a photo, drop one on it, or paste with Ctrl or ⌘ V. Product style photos on a plain background work best.</p>
+          <div class="examples" id="check-examples"><span class="caption-1 muted">Or try a real outfit:</span></div>
+        </div>
+        <div class="check-grid">
+          <div>
+            <div class="slots" id="slots"></div>
+            <div class="slot-actions">
+              <button class="btn btn-ghost button-sm" id="add-piece" type="button"><span class="ph ph-plus" aria-hidden="true"></span> Add another piece</button>
+              <button class="btn btn-quiet button-sm" id="clear-check" type="button"><span class="ph ph-arrow-counter-clockwise" aria-hidden="true"></span> Start over</button>
+            </div>
+          </div>
+          <aside class="card result" id="result" aria-live="polite" aria-labelledby="result-title">
+            <div id="result-empty">
+              <div class="empty-visual" aria-hidden="true"><span class="ph ph-t-shirt"></span><span class="ph ph-pants"></span><span class="ph ph-sneaker"></span></div>
+              <h3 class="heading-6" id="result-title">Your score appears here</h3>
+              <p class="body-6 muted">Add a second piece and the model scores the outfit. Swap anything and the score updates straight away.</p>
+            </div>
+            <div class="skeleton-result" id="result-loading" hidden aria-label="Analysing your pieces">
+              <div class="sk-head"><div class="sk sk-ring"></div><div class="sk-lines"><div class="sk sk-line w-60"></div><div class="sk sk-line w-80"></div></div></div>
+              <div class="sk sk-line w-100"></div><div class="sk sk-line w-100"></div><div class="sk sk-line w-80"></div>
+              <p class="caption-2 muted" id="loading-text">Analysing your pieces</p>
+            </div>
+            <div class="inline-error body-6" id="result-error" hidden role="alert"></div>
+            <div id="result-body" hidden>
+              <div class="score-row">
+                <div class="ring" id="ring" role="img" aria-label="Compatibility score">
+                  <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="52"/><circle class="ring-fill" id="ring-fill" cx="60" cy="60" r="52"/></svg>
+                  <div class="ring-value"><span class="heading-4" id="score-num">0</span><span class="caption-4 muted">of 100</span></div>
+                </div>
+                <div>
+                  <h3 class="heading-6" id="verdict">Score</h3>
+                  <p class="body-6 muted" id="verdict-text"></p>
+                </div>
               </div>
-              <div>
-                <h2 class="verdict" id="verdict">—</h2>
-                <p class="verdict-text" id="verdict-text"></p>
+              <div class="block">
+                <h4 class="caption-3 label">What each piece adds</h4>
+                <ul class="effects" id="effects"></ul>
+                <p class="caption-2 muted" id="effects-note"></p>
               </div>
+              <div class="suggest" id="suggest" hidden></div>
+              <div class="block">
+                <h4 class="caption-3 label">Your palette</h4>
+                <div class="palette" id="palette"></div>
+              </div>
+              <p class="caption-5 muted fineprint">Calibrated on held out outfits: around 80 means roughly 80 in 100 outfits like this are real. Photo only model, test AUC 91.6.</p>
             </div>
-            <div class="block">
-              <h3>What each piece adds</h3>
-              <ul class="effects" id="effects"></ul>
-              <p class="note" id="effects-note"></p>
-            </div>
-            <div class="suggest" id="suggest" hidden></div>
-            <div class="block">
-              <h3>Your palette</h3>
-              <div class="palette" id="palette"></div>
-            </div>
-            <p class="fineprint">Scores are calibrated: across the validation set, outfits scoring around 80 are real outfits about 80% of the time. Photo-only model, test AUC 91.6.</p>
-          </div>
-          <div class="result-loading" id="result-loading" hidden>
-            <div class="spinner" aria-hidden="true"></div>
-            <p id="loading-text">Analysing your pieces…</p>
-          </div>
-        </aside>
-      </div>
-    </section>
-
-    <!-- ============================================================ COMBOS -->
-    <section class="panel" id="panel-combos" role="tabpanel" data-panel="combos" aria-labelledby="combos-title" hidden>
-      <div class="intro">
-        <p class="eyebrow">Wardrobe</p>
-        <h1 id="combos-title">Find your best combinations</h1>
-        <p class="lede">Add a few options for each category. Every combination is scored and the strongest outfits are ranked, so you can see which pieces work hardest.</p>
-        <div class="examples">
-          <span class="examples-label">Try it:</span>
-          <button class="chip" type="button" id="load-wardrobe">Load an example wardrobe (12 pieces)</button>
-          <button class="chip chip--quiet" type="button" id="clear-wardrobe">Clear</button>
+          </aside>
         </div>
+      </section>
+
+      <!-- BENEFITS -->
+      <section class="section reveal" id="benefits" aria-labelledby="benefits-title">
+        <div class="section-head"><h2 class="heading-4" id="benefits-title">What it tells you</h2></div>
+        <ul class="benefits">
+          <li><span class="ph ph-scales icon" aria-hidden="true"></span><p class="body-3"><span class="body-1">See which piece holds an outfit back.</span> Every piece gets the points it adds or costs, so you know exactly what to swap.</p></li>
+          <li><span class="ph ph-squares-four icon" aria-hidden="true"></span><p class="body-3"><span class="body-1">Find your strongest combinations.</span> Add a few tops, bottoms, shoes and accessories and every possible outfit is ranked. <a href="#combos">Rank a wardrobe</a></p></li>
+          <li><span class="ph ph-puzzle-piece icon" aria-hidden="true"></span><p class="body-3"><span class="body-1">Pick the missing piece.</span> Compare options for the one item you're unsure about against the rest of the outfit. <a href="#complete">Complete a look</a></p></li>
+          <li><span class="ph ph-lightning icon" aria-hidden="true"></span><p class="body-3"><span class="body-1">Get answers in about two seconds.</span> Each photo is read once; after that, every swap is rescored instantly.</p></li>
+        </ul>
+      </section>
+
+      <!-- TAGLINE REVEAL -->
+      <section class="tagline" id="tagline" aria-label="Core idea">
+        <p class="heading-2 tagline-text" id="tagline-text">An outfit is a set, not a list.<br>Every piece is judged against every other piece, the way you would in front of a mirror.</p>
+      </section>
+
+      <!-- HOW IT WORKS -->
+      <section class="section reveal" id="how" aria-labelledby="how-title">
+        <div class="section-head">
+          <h2 class="heading-4" id="how-title">How it works</h2>
+          <p class="body-3 muted">A pretrained fashion image model reads each piece. A small Transformer, trained on 34,000 real outfits, decides whether the set belongs together.</p>
+        </div>
+        <ol class="steps">
+          <li class="card"><span class="step-n title-4">1</span><h3 class="heading-6">Each photo becomes 512 numbers</h3><p class="body-6 muted"><a href="https://huggingface.co/patrickjohncyh/fashion-clip" target="_blank" rel="noopener">FashionCLIP</a>, a CLIP model adapted to fashion, encodes every piece once. It is used as is, compressed to 8 bits so the site runs on a small free server.</p></li>
+          <li class="card"><span class="step-n title-4">2</span><h3 class="heading-6">The outfit is read as a set</h3><p class="body-6 muted">A two layer Transformer with 1.8 million parameters looks at all pieces together. Order doesn't matter: shoes, top, jeans is the same outfit as top, jeans, shoes.</p></li>
+          <li class="card"><span class="step-n title-4">3</span><h3 class="heading-6">One calibrated score</h3><p class="body-6 muted">The model estimates how likely the set is a real outfit rather than a random mix. A temperature fitted on 300 held out outfits turns that into an honest score out of 100.</p></li>
+        </ol>
+      </section>
+
+      <!-- PROOF -->
+      <section class="section reveal" id="proof" aria-labelledby="proof-title">
+        <div class="section-head">
+          <h2 class="heading-4" id="proof-title">Measured, not claimed</h2>
+          <p class="body-3 muted">Polyvore Outfits benchmark, disjoint split: no test item appears in training. Mean of three training runs.</p>
+        </div>
+        <div class="metrics">
+          <div class="card metric"><p class="heading-4">92.5</p><p class="caption-2 muted">AUC on 30,290 test outfits, photos and titles</p></div>
+          <div class="card metric"><p class="heading-4">91.6</p><p class="caption-2 muted">AUC with photos only, as on this site</p></div>
+          <div class="card metric"><p class="heading-4">60.2%</p><p class="caption-2 muted">Picks the right missing piece out of four (chance is 25%)</p></div>
+          <div class="card metric"><p class="heading-4">283 MB</p><p class="caption-2 muted">Peak memory to serve it, as int8 ONNX</p></div>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <h3 class="title-2">Compared on the same image features</h3>
+            <table class="table body-6">
+              <thead><tr><th scope="col">Outfit model</th><th scope="col">AUC</th><th scope="col">Missing piece</th></tr></thead>
+              <tbody>
+                <tr><td>BiLSTM, images</td><td>89.8</td><td>53.6%</td></tr>
+                <tr><td>BiLSTM, images and text</td><td>90.7</td><td>54.9%</td></tr>
+                <tr><td>Transformer, images</td><td>91.1</td><td>58.0%</td></tr>
+                <tr class="win"><td>Transformer, images and text</td><td>92.5</td><td>60.2%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card">
+            <h3 class="title-2">What the score can and can't tell you</h3>
+            <ul class="bullets body-6 muted">
+              <li>It reflects how people put outfits together on Polyvore, a fashion site. It is a strong signal for whether pieces belong in one outfit, not a judgement of taste, fit or the occasion.</li>
+              <li>It was trained on product photos on plain backgrounds, so mirror selfies and busy photos score less reliably.</li>
+              <li>In the benchmark, fake outfits are random swaps, so part of what it learned is whether a set looks like a complete outfit.</li>
+              <li>Polyvore leans towards women's fashion from the mid 2010s.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="section reveal" id="faq" aria-labelledby="faq-title">
+        <div class="section-head"><h2 class="heading-4" id="faq-title">Questions</h2></div>
+        <div class="faq" id="faq-list"></div>
+      </section>
+
+      <!-- FINAL CTA -->
+      <section class="final-cta reveal" aria-labelledby="final-title">
+        <h2 class="heading-3" id="final-title">See what your outfit is missing</h2>
+        <p class="body-3 muted">Two photos are enough to start.</p>
+        <a class="btn btn-primary button-md" href="#check">Check your outfit <span class="ph ph-arrow-up" aria-hidden="true"></span></a>
+        <p class="caption-2 muted">Free · No sign up · Photos never stored</p>
+      </section>
+    </div>
+
+    <!-- ============================================================ COMBINATIONS -->
+    <section class="section page" data-panel="combos" hidden aria-labelledby="combos-title">
+      <a class="back caption-1" href="#check"><span class="ph ph-arrow-left" aria-hidden="true"></span> Back to outfit check</a>
+      <div class="section-head">
+        <h1 class="heading-3" id="combos-title">Find your strongest combinations</h1>
+        <p class="body-3 muted">Add a few options for each category. Every combination is scored, and the strongest outfits come out ranked along with the one to avoid.</p>
+        <div class="examples"><button class="chip title-4" type="button" id="load-wardrobe">Load an example wardrobe of 12 pieces</button><button class="chip chip-quiet title-4" type="button" id="clear-wardrobe">Clear</button></div>
       </div>
       <div class="wardrobe" id="wardrobe"></div>
-      <div class="combos-bar">
-        <p id="combos-count" class="muted">Add at least one top and one bottom.</p>
-        <button class="btn primary" id="run-combos" type="button" disabled>Rank all combinations</button>
+      <div class="combos-bar card">
+        <p class="body-5" id="combos-count">Add at least one top and one bottom.</p>
+        <button class="btn btn-primary button-md" id="run-combos" type="button" disabled>Rank all combinations</button>
       </div>
+      <div class="inline-error body-6" id="combos-error" hidden role="alert"></div>
       <div class="combos-results" id="combos-results"></div>
     </section>
 
     <!-- ============================================================ COMPLETE -->
-    <section class="panel" id="panel-complete" role="tabpanel" data-panel="complete" aria-labelledby="complete-title" hidden>
-      <div class="intro">
-        <p class="eyebrow">Missing piece</p>
-        <h1 id="complete-title">Complete a look</h1>
-        <p class="lede">Add what you're wearing, then a few options for the missing piece. The model ranks the options against the rest of the outfit. This is the fill-in-the-blank test it was evaluated on: out of four options it picks the original piece 60% of the time, where chance is 25%.</p>
-        <div class="examples">
-          <span class="examples-label">Try it:</span>
-          <button class="chip" type="button" id="load-complete">A real question from the test set</button>
-          <button class="chip chip--quiet" type="button" id="clear-complete">Clear</button>
-        </div>
+    <section class="section page" data-panel="complete" hidden aria-labelledby="complete-title">
+      <a class="back caption-1" href="#check"><span class="ph ph-arrow-left" aria-hidden="true"></span> Back to outfit check</a>
+      <div class="section-head">
+        <h1 class="heading-3" id="complete-title">Complete a look</h1>
+        <p class="body-3 muted">Add what you're wearing, then a few options for the missing piece. The model ranks the options against the rest of the outfit. On the benchmark it picks the original piece out of four 60% of the time, where chance is 25%.</p>
+        <div class="examples"><button class="chip title-4" type="button" id="load-complete">Try a real question from the test set</button><button class="chip chip-quiet title-4" type="button" id="clear-complete">Clear</button></div>
       </div>
       <div class="complete-grid">
-        <div class="card">
-          <h3>Your outfit so far <span class="muted" id="base-count"></span></h3>
-          <div class="tray" id="base-tray"></div>
-        </div>
-        <div class="card">
-          <h3>Options for the missing piece <span class="muted" id="cand-count"></span></h3>
-          <div class="tray" id="cand-tray"></div>
-        </div>
+        <div class="card"><h2 class="title-2">Your outfit so far <span class="caption-2 muted" id="base-count"></span></h2><div class="tray" id="base-tray"></div></div>
+        <div class="card"><h2 class="title-2">Options for the missing piece <span class="caption-2 muted" id="cand-count"></span></h2><div class="tray" id="cand-tray"></div></div>
       </div>
+      <div class="inline-error body-6" id="complete-error" hidden role="alert"></div>
       <div class="complete-results" id="complete-results"></div>
     </section>
 
-    <!-- ============================================================ HOW -->
-    <section class="panel" id="panel-how" role="tabpanel" data-panel="how" aria-labelledby="how-title" hidden>
-      <div class="intro">
-        <p class="eyebrow">Under the hood</p>
-        <h1 id="how-title">How it works</h1>
-        <p class="lede">A pretrained fashion image model reads each piece; a small Transformer, trained on 34,000 real outfits, judges whether the set belongs together.</p>
-      </div>
-      <ol class="steps">
-        <li class="card"><span class="step-n">1</span><h3>Each photo becomes 512 numbers</h3><p><a href="https://huggingface.co/patrickjohncyh/fashion-clip" target="_blank" rel="noopener">FashionCLIP</a>, a CLIP model adapted to fashion, encodes every piece once. It is used as-is (frozen), compressed to 8-bit so the site runs on a small free server.</p></li>
-        <li class="card"><span class="step-n">2</span><h3>The outfit is read as a set</h3><p>A 2-layer Transformer (1.8M parameters) looks at all pieces together. It has no notion of order: “shoes, top, jeans” and “top, jeans, shoes” are the same outfit.</p></li>
-        <li class="card"><span class="step-n">3</span><h3>One calibrated score</h3><p>The model outputs how likely the set is a real outfit rather than a random mix. A temperature fitted on held-out outfits turns that into an honest 0–100 score.</p></li>
-      </ol>
-      <div class="metrics">
-        <div class="metric card"><b>92.5</b><span>AUC on 30,290 test outfits (photos + titles)</span></div>
-        <div class="metric card"><b>91.6</b><span>AUC with photos only, as on this site</span></div>
-        <div class="metric card"><b>60.2%</b><span>fill-in-the-blank accuracy (chance 25%)</span></div>
-        <div class="metric card"><b>&lt;300 MB</b><span>RAM to serve it, on an int8 ONNX model</span></div>
-      </div>
-      <div class="two-col">
-        <div class="card">
-          <h3>What the score means</h3>
-          <p>It reflects how outfits on Polyvore, a fashion site where people assembled looks, tend to be put together. It's a strong signal for “do these pieces belong in one outfit”, not a judgement of taste, fit or the occasion.</p>
-          <h3>Limitations</h3>
-          <ul class="bullets">
-            <li>Trained on product photos on plain backgrounds; mirror selfies and busy photos score less reliably.</li>
-            <li>In the benchmark, fake outfits are random swaps, so part of what the model learned is whether a set looks like a complete outfit.</li>
-            <li>Polyvore leans towards women's fashion from the mid-2010s.</li>
-          </ul>
-        </div>
-        <div class="card">
-          <h3>Compared on the same embeddings</h3>
-          <table class="table">
-            <thead><tr><th>Outfit model</th><th>AUC</th><th>Fill-in-blank</th></tr></thead>
-            <tbody>
-              <tr><td>BiLSTM, images</td><td>89.8</td><td>53.6%</td></tr>
-              <tr><td>BiLSTM, images + text</td><td>90.7</td><td>54.9%</td></tr>
-              <tr><td>Transformer, images</td><td>91.1</td><td>58.0%</td></tr>
-              <tr class="win"><td>Transformer, images + text</td><td>92.5</td><td>60.2%</td></tr>
-            </tbody>
-          </table>
-          <p class="muted">Polyvore Outfits, disjoint split; mean of 3 training runs.</p>
-          <p><a class="btn ghost" href="https://github.com/Meghs21/DL_FashionCompatibility" target="_blank" rel="noopener">Code, notebook and results on GitHub ↗</a></p>
-        </div>
-      </div>
+    <!-- ============================================================ PRIVACY / TERMS -->
+    <section class="section page prose" data-panel="privacy" hidden aria-labelledby="privacy-title">
+      <a class="back caption-1" href="#top"><span class="ph ph-arrow-left" aria-hidden="true"></span> Back to home</a>
+      <h1 class="heading-3" id="privacy-title">Privacy</h1>
+      <p class="body-3">Photos you add are sent to this site's server, resized, turned into 512 numbers by the model, and discarded. They are never written to disk, logged or shared. The numbers are returned to your browser and kept only in that tab.</p>
+      <p class="body-3">There are no accounts, no analytics and no cookies, so no cookie banner is needed. The page loads its font from Google Fonts and its icons from unpkg, so those services receive a normal request from your browser. The hosting provider, Render, keeps standard server logs such as IP addresses and request times.</p>
+      <p class="body-3">Questions: <a href="https://www.linkedin.com/in/meghna-mandawra-b4083228b/" target="_blank" rel="noopener">contact Meghna Mandawra on LinkedIn</a>.</p>
+    </section>
+    <section class="section page prose" data-panel="terms" hidden aria-labelledby="terms-title">
+      <a class="back caption-1" href="#top"><span class="ph ph-arrow-left" aria-hidden="true"></span> Back to home</a>
+      <h1 class="heading-3" id="terms-title">Terms</h1>
+      <p class="body-3">This is a free research and portfolio project, provided as is with no guarantee of accuracy or availability. Scores are statistical estimates, not styling advice.</p>
+      <p class="body-3">Only upload photos you have the right to use. Example outfits come from the Polyvore Outfits dataset (Vasileva et al., ECCV 2018) and are shown for research demonstration. The code is on <a href="https://github.com/Meghs21/DL_FashionCompatibility" target="_blank" rel="noopener">GitHub</a>.</p>
     </section>
   </main>
 
   <footer class="footer">
-    <p>Built by <a href="https://www.linkedin.com/in/meghna-mandawra-b4083228b/" target="_blank" rel="noopener">Meghna Mandawra</a> · <a href="https://github.com/Meghs21/DL_FashionCompatibility" target="_blank" rel="noopener">GitHub</a></p>
-    <p class="muted" id="credit">Example photos: Polyvore Outfits test split (Vasileva et al., ECCV 2018). Your photos are processed in memory and not stored.</p>
+    <div class="footer-row">
+      <p class="caption-1">Built by <a href="https://www.linkedin.com/in/meghna-mandawra-b4083228b/" target="_blank" rel="noopener">Meghna Mandawra</a></p>
+      <nav class="footer-links caption-1" aria-label="Footer">
+        <a href="https://github.com/Meghs21/DL_FashionCompatibility" target="_blank" rel="noopener">GitHub</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#terms">Terms</a>
+      </nav>
+    </div>
+    <p class="caption-5 muted">Example photos: Polyvore Outfits test split (Vasileva et al., ECCV 2018). Your photos are processed in memory and never stored.</p>
   </footer>
 
-  <button class="mini-score" id="mini-score" type="button" hidden aria-label="Jump to your score"></button>
+  <a class="mini-score" id="mini-score" href="#check" hidden aria-label="Jump to your score"></a>
   <input type="file" id="file-input" accept="image/*" multiple hidden>
-  <div class="toasts" id="toasts" aria-live="assertive"></div>
-  <script src="/static/app.js?v=4" defer></script>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script src="/static/app.js?v=5" defer></script>
 </body>
 </html>

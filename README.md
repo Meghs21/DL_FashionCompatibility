@@ -109,7 +109,7 @@ notebooks/                    The Kaggle training and evaluation notebook
 results/                      Results table, all 12 runs, training curve
 tests/                        Model, ONNX and API checks
 legacy/                       v1: ResNet-18 + BiLSTM trained end to end (kept for reference)
-docs/                         Design notes from v1
+docs/                         Design record for the site (DESIGN.md) and v1 notes
 ```
 
 ## Interview notes

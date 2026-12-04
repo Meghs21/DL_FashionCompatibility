@@ -45,6 +45,13 @@ def too_large(_):
     return jsonify({"error": "Upload too large (40 MB max per request)."}), 413
 
 
+@app.errorhandler(404)
+def not_found(_):
+    if request.path.startswith(("/api/", "/predict", "/mix_and_match", "/health")):
+        return jsonify({"error": "Not found."}), 404
+    return send_from_directory(STATIC, "404.html"), 404
+
+
 def dominant_color(img):
     """Most common colour after quantising to 3 colours, ignoring near-white product backgrounds."""
     small = img.convert("RGB").resize((64, 64))
