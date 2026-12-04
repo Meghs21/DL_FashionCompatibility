@@ -1,0 +1,16 @@
+{
+  "temperature": 3.243,
+  "fitted_on": "300 Polyvore validation outfits (disjoint split, 2-6 items, photo only)",
+  "nll": {
+    "before": 0.6521,
+    "after": 0.3376
+  },
+  "ece": {
+    "before": 0.1271,
+    "after": 0.055
+  },
+  "share_of_scores_below_2_or_above_98": {
+    "before": 0.84,
+    "after": 0.0
+  }
+}

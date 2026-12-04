@@ -41,7 +41,7 @@ def describe(prob):
 
 
 class OnnxScorer:
-    def __init__(self):
+    def __init__(self, calibrated=True):
         import onnxruntime as ort
 
         paths = [os.path.join(W, f) for f in ("fashionclip_vision_int8.onnx", "outfit_head.onnx")]
@@ -50,6 +50,13 @@ class OnnxScorer:
             raise FileNotFoundError(f"Missing model files {missing}. Run scripts/export_onnx.py. The app won't run on random weights.")
         with open(os.path.join(W, "outfit_head_config.json")) as f:
             self.config = json.load(f)
+        # Temperature fitted on validation outfits (scripts/calibrate.py); 1.0 = raw model.
+        self.calibration = {"temperature": 1.0}
+        cal = os.path.join(W, "serving_calibration.json")
+        if calibrated and os.path.exists(cal):
+            with open(cal) as f:
+                self.calibration = json.load(f)
+        self.temperature = float(self.calibration["temperature"])
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = int(os.environ.get("ORT_THREADS", "2"))
         opts.enable_cpu_mem_arena = False  # keeps resident memory low on small instances
@@ -65,18 +72,23 @@ class OnnxScorer:
             out.append(self.vision.run(None, {"pixel_values": x})[0])
         return np.concatenate(out), None
 
-    def score(self, img, txt, outfits):
-        """outfits: list of index lists into img (each 2+ items). Returns probabilities."""
+    def logits(self, img, outfits):
+        """outfits: list of index lists into img (each 2+ items). Returns raw model logits."""
         n = max(len(o) for o in outfits)
         idx = np.zeros((len(outfits), n), dtype=np.int64)
         pad = np.ones((len(outfits), n), dtype=bool)
         for b, o in enumerate(outfits):
             idx[b, : len(o)] = o
             pad[b, : len(o)] = False
-        probs = []
+        out = []
         for k in range(0, len(outfits), 256):
-            probs.append(self.head.run(None, {"img": img[idx[k:k + 256]], "pad": pad[k:k + 256]})[0])
-        return np.concatenate(probs).astype(float).tolist()
+            out.append(self.head.run(None, {"img": img[idx[k:k + 256]], "pad": pad[k:k + 256]})[0])
+        return np.concatenate(out).astype(float).tolist()
+
+    def score(self, img, txt, outfits):
+        """Calibrated probability that each outfit is a real (compatible) one."""
+        z = np.asarray(self.logits(img, outfits)) / self.temperature
+        return (1.0 / (1.0 + np.exp(-z))).tolist()
 
     def explain(self, img, txt, outfit):
         """Full score plus each item's effect: the score drop when that item is left out."""

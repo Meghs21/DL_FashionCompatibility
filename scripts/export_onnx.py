@@ -36,12 +36,16 @@ class VisionEncoder(nn.Module):
 
 
 class PhotoOnlyHead(nn.Module):
+    """Returns raw logits (not probabilities): the model is overconfident, so the app applies a
+    temperature fitted on the validation split (scripts/calibrate.py), and a float32 sigmoid
+    that has already saturated to 0 or 1 can't be recalibrated."""
+
     def __init__(self, head):
         super().__init__()
         self.head = head
 
     def forward(self, img, pad):
-        return torch.sigmoid(self.head(img, torch.zeros_like(img), pad))
+        return self.head(img, torch.zeros_like(img), pad)
 
 
 def save_split(model, path, max_part_mb=90):
@@ -100,7 +104,7 @@ def main():
     # traced outfit length into nn.MultiheadAttention's reshapes.
     batch, items = torch.export.Dim("batch", min=1, max=4096), torch.export.Dim("items", min=2, max=64)
     prog = torch.onnx.export(PhotoOnlyHead(head), (torch.randn(2, 4, 512), torch.zeros(2, 4, dtype=torch.bool)),
-                             input_names=["img", "pad"], output_names=["prob"],
+                             input_names=["img", "pad"], output_names=["logit"],
                              dynamic_shapes={"img": {0: batch, 1: items}, "pad": {0: batch, 1: items}},
                              opset_version=18, dynamo=True, external_data=False)
     prog.save(out_head, external_data=False)
@@ -125,7 +129,7 @@ if __name__ == "__main__":
     img = F.normalize(torch.randn(3, 5, 512, generator=g), dim=-1)
     pad = torch.tensor([[0, 0, 0, 1, 1], [0, 0, 0, 0, 0], [0, 0, 1, 1, 1]], dtype=torch.bool)
     with torch.no_grad():
-        ref = torch.sigmoid(head(img, torch.zeros_like(img), pad)).numpy()
+        ref = head(img, torch.zeros_like(img), pad).numpy()
     got = sh.run(None, {"img": img.numpy(), "pad": pad.numpy()})[0]
     print(f"head: max |torch - onnx| = {np.abs(ref - got).max():.2e}")
     if args.check_images:

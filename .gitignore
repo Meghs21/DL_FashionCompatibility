@@ -48,3 +48,6 @@ logs/
 !results/*.csv
 !weights/*.onnx
 !weights/*.bin
+!weights/serving_calibration.json
+!static/
+!static/**

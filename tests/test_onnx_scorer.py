@@ -33,12 +33,21 @@ def test_head_matches_pytorch_photo_only(scorer):
     head.eval()
     img = unit(np.random.default_rng(1), 7)
     outfits = [[0, 1], [2, 3, 4], [0, 1, 2, 3, 4, 5, 6]]
-    got = scorer.score(img, None, outfits)
-    for o, p in zip(outfits, got):
+    got = scorer.logits(img, outfits)
+    for o, z in zip(outfits, got):
         t = torch.from_numpy(img[o])[None]
         with torch.no_grad():
-            ref = torch.sigmoid(head(t, torch.zeros_like(t), torch.zeros(1, len(o), dtype=torch.bool))).item()
-        assert p == pytest.approx(ref, abs=1e-5)
+            ref = head(t, torch.zeros_like(t), torch.zeros(1, len(o), dtype=torch.bool)).item()
+        assert z == pytest.approx(ref, abs=1e-4)
+
+
+def test_calibration_keeps_the_ranking(scorer):
+    img = unit(np.random.default_rng(3), 8)
+    outfits = [[0, 1, 2], [3, 4], [5, 6, 7], [1, 3, 5, 7]]
+    z = scorer.logits(img, outfits)
+    p = scorer.score(img, None, outfits)
+    assert np.argsort(z).tolist() == np.argsort(p).tolist()
+    assert all(0 < x < 1 for x in p)
 
 
 def test_any_outfit_size_and_order(scorer):

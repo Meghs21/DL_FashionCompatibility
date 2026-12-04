@@ -65,10 +65,20 @@ Result: 147 MB of model files, about 215 MB of RAM once loaded and under 300 MB 
 
 ## The web app
 
-- **Score an outfit** (`POST /predict`, photo fields `top`, `bottom`, `footwear`, `accessories`): returns the compatibility score and, for outfits of 3+ items, **each item's effect**: how many points the score drops when that item is left out. That comes from the model itself, not from a template.
-- **Mix & Match** (`POST /mix_and_match`): upload several tops, bottoms, shoes and accessories. Every item is encoded once and every combination is scored in one batch; the best ones are ranked.
-- Extras: dominant-colour swatches and a colour-harmony heuristic (`calculate_color_harmony`), personal colour analysis, and a fashion news feed. These are rule-based helpers shown next to the model's score, not part of the model.
-- `GET /health` reports the model and its test metrics. The app **refuses to start** if the trained weights are missing, so it can never serve scores from an untrained model.
+Three tools, each a direct use of the model, plus an explainer:
+
+- **Check an outfit.** Add 2–6 pieces (upload, drag and drop, paste, or a phone camera). The score updates instantly as pieces are swapped, with **what each piece adds**: how many points the score loses without it, computed by the model (leave-one-out), not a template. When one piece drags the outfit down, the page offers to find a better one.
+- **Best combinations.** Several tops, bottoms, shoes and accessories in; every combination is scored and the strongest ones (and the one to avoid) come out ranked.
+- **Complete a look.** The outfit so far plus a few options for the missing piece; the model ranks the options. This is the fill-in-the-blank task it was evaluated on (60.2% with 4 options, chance 25%). The built-in example is a real test-set question and shows which option the original outfit used.
+- **How it works.** The architecture, the real metrics, the comparison table and the limitations.
+
+**Instant rescoring on a slow server.** Each photo is encoded once by `POST /api/embed` (images in, 512-d embeddings and a dominant colour out). Everything after that, from swapping a piece to ranking 2,000 combinations, is one `POST /api/score` call on cached embeddings (`{embeddings: [[...512]], outfits: [[0, 1, 2], ...]}` in, scores out), which takes milliseconds even on a 0.1-CPU instance. Example outfits ship with precomputed embeddings, so they load with no model call at all.
+
+**Calibrated scores.** The head is overconfident: raw scores cluster at 0 and 100, which reads as fake and makes per-piece effects jump between extremes. The served head returns logits, and [`scripts/calibrate.py`](scripts/calibrate.py) fits a temperature on Polyvore **validation** outfits (never test) so that a score of 80 means roughly 80% of such outfits are real. Temperature scaling doesn't change the ranking, only how far each score can be trusted; the fitted value and its effect are in [`weights/serving_calibration.json`](weights/serving_calibration.json).
+
+`POST /predict` and `POST /mix_and_match` remain as one-request endpoints for API use. `GET /health` reports the model, temperature and test metrics; the app **refuses to start** if the trained weights are missing, so it can never serve scores from an untrained model.
+
+*Earlier versions also had a fashion news feed, a "personal colour" analyser (it averaged the pixels of any photo, with no face detection) and static styling guides. They were removed because none of them used the model, and the analyser's results weren't meaningful.*
 
 ## Run it
 
@@ -88,15 +98,16 @@ Docker: `docker build -t outfit-compat . && docker run -p 5000:5000 outfit-compa
 ## Repository layout
 
 ```
-app.py                        Flask app: /predict, /mix_and_match, colour tools, news feed
-onnx_scorer.py                What the app runs: int8 FashionCLIP + head with ONNX Runtime
+app.py                        Flask app: page, /api/embed, /api/score, /predict, /mix_and_match
+static/                       Front end (index.html, app.js, styles.css) and example outfits
+onnx_scorer.py                What the app runs: int8 FashionCLIP + head with ONNX Runtime, calibrated
 compat_model.py               OutfitHead (the Transformer) + the PyTorch scorer used for training/export
 scripts/export_onnx.py        PyTorch -> ONNX export and int8 quantisation
-weights/                      Trained head (outfit_head.pt), its config/test metrics, and the ONNX files
+scripts/calibrate.py          Fits the serving temperature on validation outfits
+weights/                      Trained head (outfit_head.pt), config/test metrics, ONNX files, calibration
 notebooks/                    The Kaggle training and evaluation notebook
 results/                      Results table, all 12 runs, training curve
-tests/                        Model checks
-index.html, script.js, ...    Front end
+tests/                        Model, ONNX and API checks
 legacy/                       v1: ResNet-18 + BiLSTM trained end to end (kept for reference)
 docs/                         Design notes from v1
 ```
