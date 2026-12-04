@@ -1,92 +1,95 @@
-# 👗 Ethereal Atelier — AI Fashion Compatibility Engine
+# 👗 Ethereal Atelier: Outfit Compatibility with FashionCLIP + a Set Transformer
 
 [![Python](https://img.shields.io/badge/Python-3.10-blue.svg)](https://www.python.org/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-orange.svg)](https://pytorch.org/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.x-orange.svg)](https://pytorch.org/)
+[![Hugging Face](https://img.shields.io/badge/encoder-FashionCLIP-yellow.svg)](https://huggingface.co/patrickjohncyh/fashion-clip)
 [![Flask](https://img.shields.io/badge/Flask-3.0+-green.svg)](https://flask.palletsprojects.com/)
-[![License](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
 
-LIVE PRODUCTION :- https://ethereal-atelier.onrender.com/
+Upload the pieces of an outfit (top, bottom, shoes, accessory) and the model scores how well they go together. The model is trained on the **Polyvore Outfits** benchmark and reaches **92.5 AUC** and **60.2% fill-in-the-blank accuracy** on its disjoint test split.
 
-**Ethereal Atelier** is a Deep Learning powered Fashion Compatibility Analysis and Recommendation Engine. It evaluates whether clothing items form a stylish, harmonized outfit using computer vision and sequence modeling techniques.
+## Results
 
----
+Polyvore Outfits, **disjoint** split (no item appears in both train and test): 33,990 training outfits, 30,290 test outfits and 15,145 fill-in-the-blank questions over 152,785 items. Mean ± std over 3 seeds:
 
-## 🏗️ System Architecture & Workflow
+| Outfit model / input | Compat. AUC | Compat. accuracy | Fill-in-the-blank | AUC, photo only | FITB, photo only |
+|---|---|---|---|---|---|
+| BiLSTM / image | 89.8 ± 0.2 | 81.4 ± 0.3 | 53.6 ± 0.1 | | |
+| BiLSTM / image + text | 90.7 ± 0.1 | 82.1 ± 0.3 | 54.9 ± 0.7 | 89.3 ± 0.1 | 53.3 ± 0.2 |
+| Transformer / image | 91.1 ± 0.1 | 83.1 ± 0.1 | 58.0 ± 0.6 | | |
+| **Transformer / image + text** | **92.5 ± 0.2** | **84.6 ± 0.1** | **60.2 ± 0.4** | **91.6 ± 0.2** | **59.4 ± 0.3** |
+
+- **Compatibility**: is this set of items a real outfit or a random mix? (balanced, 50% positives)
+- **Fill-in-the-blank (FITB)**: given an outfit with one item missing, pick the right item out of 4 candidates (chance = 25%).
+- **Photo only**: the same model with the text removed, which is what the web app sees when you only upload pictures.
+
+**End to end through the web app.** 200 random test outfits (100 real, 100 fake) with 2–4 items each, the most the upload form takes, sent as photos only to `POST /predict`: **AUC 85.6**, accuracy 78.0%, mean score 77.6 for real outfits vs 21.6 for fake ones. The app's preprocessing gives the same embeddings as the training notebook (cosine ≥ 0.9996), so the gap to 91.6 comes from these smaller outfits (less evidence per outfit) and the small sample, not from the serving code.
+
+What the comparison shows: attention over the whole outfit beats reading items in sequence (+1.3 AUC, +4.4 pts FITB on images), and item titles help both models. Per-run numbers are in [`results/all_runs.csv`](results/all_runs.csv); the training curve of the shipped model is below.
+
+![training curve](results/training_curve.png)
+
+## How it works
 
 ```
-┌─────────────────┐       Multipart HTTP       ┌────────────────────────┐
-│   Web Studio    │ ─────────────────────────> │   Flask REST Backend   │
-│ (Glassmorphism) │ <───────────────────────── │       (app.py)         │
-└─────────────────┘      JSON Prediction       └───────────┬────────────┘
-                                                           │
-                                             ┌─────────────┴─────────────┐
-                                             ▼                           ▼
-                                ┌─────────────────────────┐ ┌─────────────────────────┐
-                                │  PyTorch DL Model       │ │  Color & Style Analyzer │
-                                │  • ResNet-18 Encoder    │ │  • Dominant Hex Swatches│
-                                │  • BiLSTM Aggregator    │ │  • Hue Variance Harmony │
-                                └─────────────────────────┘ └─────────────────────────┘
+item photo ─┐
+            ├─► FashionCLIP (frozen) ─► 512-d image + 512-d text embedding per item
+item title ─┘                                   │
+                                                ▼
+           outfit = set of items ─► Transformer encoder (trained) ─► compatibility score
 ```
 
-1. **Feature Extraction (ResNet-18)**: Pre-trained CNN extracts 512-dimensional visual feature vectors for each clothing item picture (top, bottom, footwear, accessory).
-2. **Sequence Modeling (BiLSTM)**: A Bidirectional Long Short-Term Memory network captures pairwise and global relationships across the outfit sequence.
-3. **Color & Palette Analysis**: Extracts dominant hex color palettes and calculates color wheel variance to assess visual harmony.
-4. **Explainable AI (XAI) Stylist**: Translates deep feature logits into readable feedback, color swatches, and styling recommendations.
+1. **Encoder: FashionCLIP, frozen.** [FashionCLIP](https://huggingface.co/patrickjohncyh/fashion-clip) (a CLIP ViT-B/32 adapted to fashion) turns each item's photo and title into 512-d embeddings. It isn't fine-tuned: every item is encoded once and cached, so training the outfit model takes about 2 minutes per run on a T4.
+2. **Outfit model: a small Transformer, trained.** Two encoder layers, 4 heads, width 256, about 1.8M parameters ([`compat_model.py`](compat_model.py)). A learned `[CLS]` token reads the whole outfit and a linear layer gives the score. There is **no positional encoding**, because an outfit is a set: "shoes, top, jeans" and "top, jeans, shoes" must score the same (checked in [`tests/`](tests/test_compat_model.py)).
+3. **Text dropout.** During training each item's text embedding is zeroed 30% of the time, so one model works with or without titles. The app sends an item's description when you give one and zeros otherwise.
+4. **Training.** Binary cross-entropy on the official compatibility pairs, AdamW with a one-cycle schedule, 40 epochs, the checkpoint with the best validation AUC. The whole pipeline (data parsing, embedding, 4 setups × 3 seeds, results table) is one notebook: [`notebooks/fashion_compat_kaggle.ipynb`](notebooks/fashion_compat_kaggle.ipynb), run on a free Kaggle T4.
 
----
+## The web app
 
-## ⚡ Quick Start & Setup
+- **Score an outfit** (`POST /predict`, fields `top`, `bottom`, `footwear`, `accessories`, optional `<item>_text` descriptions): returns the compatibility score and, for outfits of 3+ items, **each item's effect**: how many points the score drops when that item is left out. That comes from the model itself, not from a template.
+- **Mix & Match** (`POST /mix_and_match`): upload several tops, bottoms, shoes and accessories. Every item is encoded once and every combination is scored in one batch; the best ones are ranked.
+- Extras: dominant-colour swatches and a colour-harmony heuristic (`calculate_color_harmony`), personal colour analysis, and a fashion news feed. These are rule-based helpers shown next to the model's score, not part of the model.
+- `GET /health` reports the model and its test metrics. The app **refuses to start** if the trained weights are missing, so it can never serve scores from an untrained model.
 
-### 1. Clone & Install Dependencies
+## Run it
+
 ```bash
 git clone https://github.com/Meghs21/DL_FashionCompatibility.git
 cd DL_FashionCompatibility
 pip install -r requirements.txt
+python app.py                  # http://127.0.0.1:5000 (downloads FashionCLIP, ~600 MB, on first run)
+python -m pytest tests         # model checks; no FashionCLIP download needed
 ```
 
-### 2. Run the Application
+With Docker (FashionCLIP is baked into the image; the port is 7860, as Hugging Face Spaces expects):
+
 ```bash
-python app.py
-```
-Open your browser at `http://127.0.0.1:5000` to launch the **AI Fashion Compatibility Studio**.
-
-### 3. Quick Presets for Demo / Presentation
-Click any preset button (**Casual Chic**, **Executive Formal**, **Urban Streetwear**) in the UI to instantly load sample outfit items and evaluate compatibility in 1-click!
-
----
-
-## 🐳 Production Deployment
-
-### Option A: Docker Container
-```bash
-docker build -t fashion-compatibility-ai .
-docker run -p 5000:5000 fashion-compatibility-ai
+docker build -t outfit-compat .
+docker run -p 7860:7860 outfit-compat
 ```
 
-### Option B: Deploy to Render / Railway / Cloud
-- Connect this repository to **Render** or **Railway**.
-- Set build command to: `pip install -r requirements.txt`
-- Set start command to: `gunicorn app:app`
-- Render configuration is pre-configured in `render.yaml`.
+The app needs about 1.5 GB of RAM (FashionCLIP plus the head), more than free tiers like Render's 512 MB, so it's set up for a Hugging Face Docker Space.
 
----
+## Repository layout
 
-## 📊 Dataset & Model Details
+```
+app.py                        Flask app: /predict, /mix_and_match, colour tools, news feed
+compat_model.py               OutfitHead (the Transformer) + CompatibilityScorer (FashionCLIP + head)
+weights/                      Trained head (outfit_head.pt, 7 MB) and its config/test metrics
+notebooks/                    The Kaggle training and evaluation notebook
+results/                      Results table, all 12 runs, training curve
+tests/                        Model checks
+index.html, script.js, ...    Front end
+legacy/                       v1: ResNet-18 + BiLSTM trained end to end (kept for reference)
+docs/                         Design notes from v1
+```
 
-- **Dataset**: Polyvore Outfits (Disjoint split).
-- **Loss Function**: `BCEWithLogitsLoss` (Binary Cross-Entropy over logits).
-- **Optimization**: Adam optimizer with Mixed Precision Training (`torch.amp.autocast`).
-- **Evaluation Metric**: AUC-ROC & Binary Classification Accuracy.
+## Interview notes
 
----
+- **Why freeze FashionCLIP instead of training a CNN end to end (as v1 did)?** A pretrained fashion encoder already separates styles and categories well. Freezing it makes each experiment minutes instead of hours, which is what made a 12-run comparison possible, and the scores went up.
+- **Why a Transformer over a BiLSTM?** Compatibility depends on every pair of items, and self-attention compares all pairs directly; a BiLSTM has to carry that through a sequence order that doesn't exist. The comparison above measures the difference.
+- **Why no positional encoding?** Outfits are unordered sets; without positions the model is order-invariant by construction.
+- **What's trained vs reused?** Only the ~1.8M-parameter outfit Transformer is trained; FashionCLIP is used as-is.
 
+## Dataset
 
-
-* **Q: Why combine ResNet-18 with BiLSTM instead of a standard classifier?**
-  * *Answer*: Clothing items in an outfit are inherently sequential and context-dependent. ResNet-18 acts as the spatial feature extractor, while BiLSTM models how items relate to each other sequentially (e.g. how footwear complements trousers, which complement tops).
-* **Q: Why choose ResNet-18 over a Vision Transformer (ViT)?**
-  * *Answer*: ResNet-18 offers lower parameter overhead, lower memory footprint, and faster inference latency (crucial for real-time web deployment) while preserving high accuracy on Polyvore benchmark datasets.
-* **Q: How does the system handle variable outfit lengths?**
-  * *Answer*: We use `torch.nn.utils.rnn.pack_padded_sequence` to dynamic batch outfits containing 2, 3, or 4 items without wasting computation on zero-padded slots.
-* **Q: How is explainability achieved?**
-  * *Answer*: Beyond binary classification, our custom API extracts dominant color swatches, evaluates hue variance, and provides structured stylist feedback notes.
+Polyvore Outfits (disjoint split) from Vasileva et al., *Learning Type-Aware Embeddings for Fashion Compatibility*, ECCV 2018.

@@ -7,74 +7,20 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import re
 import html
-import torch
-import torch.nn as nn
 from PIL import Image
-from torchvision import transforms
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 import numpy as np
 
-# Model imports
-from models.resnet_encoder import ResNetEncoder
-from models.lstm_model import OutfitLSTM
+from compat_model import CompatibilityScorer, describe
 
 app = Flask(__name__, static_folder=".")
 CORS(app)
 
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-CHECKPOINT_PATH = "checkpoints/best_model.pth"
-
-# -------------------------------------------------------------
-# Model Definition
-# -------------------------------------------------------------
-class FashionCompatibilityModel(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.encoder = ResNetEncoder()
-        self.lstm = OutfitLSTM()
-
-    def forward(self, outfit_images, lengths=None):
-        B, N, C, H, W = outfit_images.shape
-        if lengths is None:
-            lengths = torch.full((B,), N, device=outfit_images.device, dtype=torch.long)
-        
-        valid_images = torch.cat(
-            [outfit_images[b, :int(lengths[b].item())] for b in range(B)],
-            dim=0
-        )
-        valid_features = self.encoder(valid_images)
-        feature_dim = valid_features.size(1)
-
-        features = valid_features.new_zeros((B, N, feature_dim))
-        start = 0
-        for b in range(B):
-            seq_len = int(lengths[b].item())
-            end = start + seq_len
-            features[b, :seq_len] = valid_features[start:end]
-            start = end
-
-        return self.lstm(features, lengths)
-
-# Load model globally
-model = FashionCompatibilityModel().to(device)
-if os.path.exists(CHECKPOINT_PATH):
-    try:
-        model.load_state_dict(torch.load(CHECKPOINT_PATH, map_location=device))
-        print(f"[SUCCESS] Model weights loaded successfully from {CHECKPOINT_PATH}")
-    except Exception as e:
-        print(f"[WARN] Could not load checkpoint from {CHECKPOINT_PATH}: {e}")
-        print("[INFO] Using pre-trained ResNet + initialized BiLSTM weights.")
-else:
-    print(f"[INFO] Checkpoint {CHECKPOINT_PATH} not found. Running with initial PyTorch weights.")
-
-model.eval()
-
-img_transform = transforms.Compose([
-    transforms.Resize((224, 224)),
-    transforms.ToTensor(),
-    transforms.Normalize([0.5] * 3, [0.5] * 3)
-])
+# v2 model: frozen FashionCLIP + trained Transformer head (see compat_model.py).
+# Fails at startup if the trained weights are missing, instead of serving random scores.
+scorer = CompatibilityScorer()
+print(f"[ONLINE] Outfit model loaded: {scorer.config['clip']} + Transformer head (test AUC {scorer.config['test']['auc']:.3f})")
 
 # -------------------------------------------------------------
 # Helper Functions for Color & Feedback Analysis
@@ -340,8 +286,10 @@ def static_proxy(path):
 def health():
     return jsonify({
         "status": "online",
-        "model_device": str(device),
-        "checkpoint_loaded": os.path.exists(CHECKPOINT_PATH)
+        "model": f"{scorer.config['clip']} + Transformer head",
+        "model_device": str(scorer.device),
+        "checkpoint_loaded": True,  # the app refuses to start without the trained weights
+        "test_metrics": scorer.config["test"],
     })
 
 # -------------------------------------------------------------
@@ -711,32 +659,29 @@ def predict():
         if len(pil_images) < 2:
             return jsonify({"error": "Please upload at least 2 items (Top & Bottom) to evaluate."}), 400
 
-        tensors = [img_transform(img) for img in pil_images]
-        outfit_tensor = torch.stack(tensors, dim=0).unsqueeze(0).to(device)
-
-        with torch.no_grad():
-            logit = model(outfit_tensor).squeeze().item()
-            raw_prob = torch.sigmoid(torch.tensor(logit)).item()
-
+        # Optional per-item descriptions (form fields top_text, bottom_text, ...) feed the text branch.
+        texts = [request.form.get(f"{m['category']}_text") for m in items_meta]
+        img, txt = scorer.embed_items(pil_images, texts)
+        raw_prob, effects = scorer.explain(img, txt, list(range(len(pil_images))))
         compatibility_score = int(round(raw_prob * 100))
-        compatibility_score = max(15, min(98, compatibility_score))
 
         color_harmony = calculate_color_harmony(rgb_colors)
         ai_analysis = generate_ai_feedback(compatibility_score, items_meta, color_harmony)
+        ai_analysis["details"].insert(0, describe(raw_prob))
 
+        # Each item's real effect on the model's score: how much the score drops without it.
         item_breakdown = []
-        base_item_score = max(50, compatibility_score - 10)
         for i, meta in enumerate(items_meta):
-            item_score = min(99, base_item_score + (i * 3) + (10 if is_neutral_color(rgb_colors[i]) else 5))
             item_breakdown.append({
                 "category": meta["category"].capitalize(),
-                "score": item_score,
+                "effect": None if effects[i] is None else round(effects[i] * 100, 1),
                 "color": color_swatches[i]["hex"]
             })
 
         return jsonify({
             "compatibility": compatibility_score,
             "raw_prob": round(raw_prob, 4),
+            "used_text": any(t and t.strip() for t in texts),
             "color_harmony_score": color_harmony,
             "color_swatches": color_swatches,
             "feedback": ai_analysis["summary"],
@@ -800,18 +745,16 @@ def mix_and_match():
 
         evaluated_outfits = []
 
-        for idx, combo in enumerate(candidate_combos, 1):
-            items = [item for item in combo if item is not None]
-            
-            tensors = [img_transform(item["image"]) for item in items]
-            outfit_tensor = torch.stack(tensors, dim=0).unsqueeze(0).to(device)
+        # Encode every wardrobe item once, then score all combinations in one batch.
+        all_items = [it for cat in categories for it in pools[cat]]
+        for k, it in enumerate(all_items):
+            it["idx"] = k
+        img, txt = scorer.embed_items([it["image"] for it in all_items])
+        combos = [[item for item in combo if item is not None] for combo in candidate_combos]
+        probs = scorer.score(img, txt, [[it["idx"] for it in items] for items in combos])
 
-            with torch.no_grad():
-                logit = model(outfit_tensor).squeeze().item()
-                raw_prob = torch.sigmoid(torch.tensor(logit)).item()
-
+        for idx, (items, raw_prob) in enumerate(zip(combos, probs), 1):
             score = int(round(raw_prob * 100))
-            score = max(15, min(98, score))
 
             rgb_list = [item["rgb"] for item in items]
             color_harmony = calculate_color_harmony(rgb_list)
@@ -848,16 +791,14 @@ def mix_and_match():
             outfit["rank"] = rank_idx
             if rank_idx == 1:
                 outfit["comparison_reasoning"] = (
-                    f"🏆 #1 TOP MATCH (Score {outfit['compatibility']}%): "
-                    f"Outperformed alternative combinations with superior color harmony ({outfit['color_harmony']}%) "
-                    f"and visual sequence flow across all {outfit['items_count']} wardrobe pieces."
+                    f"🏆 #1 TOP MATCH (Score {outfit['compatibility']}%): the highest model score among "
+                    f"{len(evaluated_outfits)} combinations of your {outfit['items_count']}-piece outfits."
                 )
             else:
                 score_diff = top_score - outfit["compatibility"]
                 outfit["comparison_reasoning"] = (
                     f"🥈 Alternative Combo #{rank_idx} (Score {outfit['compatibility']}%): "
-                    f"Scored {score_diff}% lower than the #1 match due to increased color saturation contrast "
-                    f"or texture transition gap."
+                    f"{score_diff} points below the #1 match."
                 )
 
         return jsonify({

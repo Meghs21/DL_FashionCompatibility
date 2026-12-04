@@ -2,22 +2,18 @@ FROM python:3.10-slim
 
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    libgl1-mesa-glx \
-    libglib2.0-0 \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy requirements and install
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application files
+# Bake FashionCLIP into the image so the first request doesn't wait for a ~600 MB download.
+ENV HF_HOME=/app/.hf
+RUN python -c "from transformers import CLIPModel, CLIPProcessor; CLIPModel.from_pretrained('patrickjohncyh/fashion-clip'); CLIPProcessor.from_pretrained('patrickjohncyh/fashion-clip')"
+
 COPY . .
 
-EXPOSE 5000
+# Hugging Face Spaces expects 7860; other hosts can override PORT.
+ENV PORT=7860
+EXPOSE 7860
 
-ENV PORT=5000
-
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "app:app"]
+# One worker: the model is loaded once per worker and needs ~1.5 GB of RAM.
+CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT} --workers 1 --threads 4 --timeout 180 app:app"]

@@ -1,0 +1,20 @@
+{
+  "clip": "patrickjohncyh/fashion-clip",
+  "kind": "transformer",
+  "use_text": true,
+  "d": 256,
+  "layers": 2,
+  "heads": 4,
+  "seed": 0,
+  "val_auc": 0.9447546666666666,
+  "test": {
+    "auc": 0.9248086261113406,
+    "acc": 0.8455926048200726,
+    "fitb": 0.6044899306701882
+  },
+  "test_no_text": {
+    "auc": 0.9141298862835879,
+    "acc": 0.8343347639484978,
+    "fitb": 0.5943215582700562
+  }
+}

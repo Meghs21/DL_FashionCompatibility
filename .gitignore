@@ -40,3 +40,9 @@ Thumbs.db
 # Logs
 *.log
 logs/
+# v2 model: the trained head and its results are small and versioned on purpose
+!weights/
+!weights/outfit_head.pt
+!weights/outfit_head_config.json
+!results/
+!results/*.csv
