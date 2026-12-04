@@ -12,15 +12,16 @@ from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 import numpy as np
 
-from compat_model import CompatibilityScorer, describe
+from onnx_scorer import OnnxScorer, describe
 
 app = Flask(__name__, static_folder=".")
 CORS(app)
 
-# v2 model: frozen FashionCLIP + trained Transformer head (see compat_model.py).
-# Fails at startup if the trained weights are missing, instead of serving random scores.
-scorer = CompatibilityScorer()
-print(f"[ONLINE] Outfit model loaded: {scorer.config['clip']} + Transformer head (test AUC {scorer.config['test']['auc']:.3f})")
+# v2 model: FashionCLIP image encoder (int8 ONNX) + trained Transformer head, run with
+# ONNX Runtime so the app needs no PyTorch and fits a 512 MB instance (see onnx_scorer.py).
+# Fails at startup if the model files are missing, instead of serving random scores.
+scorer = OnnxScorer()
+print(f"[ONLINE] Outfit model loaded: {scorer.config['clip']} (int8 ONNX) + Transformer head")
 
 # -------------------------------------------------------------
 # Helper Functions for Color & Feedback Analysis
@@ -286,10 +287,10 @@ def static_proxy(path):
 def health():
     return jsonify({
         "status": "online",
-        "model": f"{scorer.config['clip']} + Transformer head",
+        "model": f"{scorer.config['clip']} (int8 ONNX, photo-only) + Transformer head",
         "model_device": str(scorer.device),
         "checkpoint_loaded": True,  # the app refuses to start without the trained weights
-        "test_metrics": scorer.config["test"],
+        "test_metrics_photo_only": scorer.config["test_no_text"],
     })
 
 # -------------------------------------------------------------
@@ -659,9 +660,8 @@ def predict():
         if len(pil_images) < 2:
             return jsonify({"error": "Please upload at least 2 items (Top & Bottom) to evaluate."}), 400
 
-        # Optional per-item descriptions (form fields top_text, bottom_text, ...) feed the text branch.
-        texts = [request.form.get(f"{m['category']}_text") for m in items_meta]
-        img, txt = scorer.embed_items(pil_images, texts)
+        # The served model is photo-only (text branch off; trained with text dropout for this).
+        img, txt = scorer.embed_items(pil_images)
         raw_prob, effects = scorer.explain(img, txt, list(range(len(pil_images))))
         compatibility_score = int(round(raw_prob * 100))
 
@@ -681,7 +681,6 @@ def predict():
         return jsonify({
             "compatibility": compatibility_score,
             "raw_prob": round(raw_prob, 4),
-            "used_text": any(t and t.strip() for t in texts),
             "color_harmony_score": color_harmony,
             "color_swatches": color_swatches,
             "feedback": ai_analysis["summary"],

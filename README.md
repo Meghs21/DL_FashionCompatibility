@@ -22,7 +22,14 @@ Polyvore Outfits, **disjoint** split (no item appears in both train and test): 3
 - **Fill-in-the-blank (FITB)**: given an outfit with one item missing, pick the right item out of 4 candidates (chance = 25%).
 - **Photo only**: the same model with the text removed, which is what the web app sees when you only upload pictures.
 
-**End to end through the web app.** 200 random test outfits (100 real, 100 fake) with 2–4 items each, the most the upload form takes, sent as photos only to `POST /predict`: **AUC 85.6**, accuracy 78.0%, mean score 77.6 for real outfits vs 21.6 for fake ones. The app's preprocessing gives the same embeddings as the training notebook (cosine ≥ 0.9996), so the gap to 91.6 comes from these smaller outfits (less evidence per outfit) and the small sample, not from the serving code.
+**End to end through the web app.** 200 random test outfits (100 real, 100 fake) with 2–4 items each, the most the upload form takes, sent as photos only to `POST /predict`:
+
+| Serving model | Size | RAM (peak) | AUC | Accuracy |
+|---|---|---|---|---|
+| PyTorch, fp32 FashionCLIP | 600 MB + PyTorch | ~1.5 GB | 85.6 | 78.0% |
+| **ONNX Runtime, int8 FashionCLIP (deployed)** | **140 MB, no PyTorch** | **283 MB** | **84.5** | **76.0%** |
+
+The preprocessing gives the same embeddings as the training notebook (cosine ≥ 0.9996), so the gap to 91.6 comes from these smaller outfits (less evidence per outfit) and the small sample, not from the serving code. Compressing the image encoder to int8 costs about one AUC point and lets the app run in a free 512 MB instance (see [Serving in 512 MB](#serving-in-512-mb)).
 
 What the comparison shows: attention over the whole outfit beats reading items in sequence (+1.3 AUC, +4.4 pts FITB on images), and item titles help both models. Per-run numbers are in [`results/all_runs.csv`](results/all_runs.csv); the training curve of the shipped model is below.
 
@@ -43,9 +50,20 @@ item title ─┘                                   │
 3. **Text dropout.** During training each item's text embedding is zeroed 30% of the time, so one model works with or without titles. The app sends an item's description when you give one and zeros otherwise.
 4. **Training.** Binary cross-entropy on the official compatibility pairs, AdamW with a one-cycle schedule, 40 epochs, the checkpoint with the best validation AUC. The whole pipeline (data parsing, embedding, 4 setups × 3 seeds, results table) is one notebook: [`notebooks/fashion_compat_kaggle.ipynb`](notebooks/fashion_compat_kaggle.ipynb), run on a free Kaggle T4.
 
+## Serving in 512 MB
+
+FashionCLIP plus PyTorch needs about 1.5 GB of RAM, three times a free web instance. [`scripts/export_onnx.py`](scripts/export_onnx.py) exports the serving path to ONNX and the app runs it with ONNX Runtime ([`onnx_scorer.py`](onnx_scorer.py)), with no PyTorch installed:
+
+- **Image encoder:** FashionCLIP's vision tower plus projection, weights quantised to int8 (dynamic quantisation), except the first and last transformer layers and the projection, which stay fp32. Measured on the same 200 real outfits: quantising everything costs ~3 AUC points, per-channel quantisation breaks the model (AUC 61), and this mix stays within ~1 point of fp32.
+- **Outfit head:** exported with PyTorch's dynamo exporter so the outfit size stays dynamic (the older tracer bakes the traced length into the attention reshapes); it matches PyTorch to 6e-8.
+- **Photo only:** the served head gets zero text embeddings, which the model was trained for (30% text dropout; photo-only test AUC 91.6).
+- The encoder's weights are split into two files under 100 MB each (ONNX external data), so they live in this repo.
+
+Result: 140 MB of model files, 220 MB of RAM idle and 283 MB peak while scoring, about 3 s per outfit on one CPU thread.
+
 ## The web app
 
-- **Score an outfit** (`POST /predict`, fields `top`, `bottom`, `footwear`, `accessories`, optional `<item>_text` descriptions): returns the compatibility score and, for outfits of 3+ items, **each item's effect**: how many points the score drops when that item is left out. That comes from the model itself, not from a template.
+- **Score an outfit** (`POST /predict`, photo fields `top`, `bottom`, `footwear`, `accessories`): returns the compatibility score and, for outfits of 3+ items, **each item's effect**: how many points the score drops when that item is left out. That comes from the model itself, not from a template.
 - **Mix & Match** (`POST /mix_and_match`): upload several tops, bottoms, shoes and accessories. Every item is encoded once and every combination is scored in one batch; the best ones are ranked.
 - Extras: dominant-colour swatches and a colour-harmony heuristic (`calculate_color_harmony`), personal colour analysis, and a fashion news feed. These are rule-based helpers shown next to the model's score, not part of the model.
 - `GET /health` reports the model and its test metrics. The app **refuses to start** if the trained weights are missing, so it can never serve scores from an untrained model.
@@ -55,26 +73,24 @@ item title ─┘                                   │
 ```bash
 git clone https://github.com/Meghs21/DL_FashionCompatibility.git
 cd DL_FashionCompatibility
-pip install -r requirements.txt
-python app.py                  # http://127.0.0.1:5000 (downloads FashionCLIP, ~600 MB, on first run)
-python -m pytest tests         # model checks; no FashionCLIP download needed
+pip install -r requirements.txt        # serving only: onnxruntime, Flask, numpy, Pillow
+python app.py                          # http://127.0.0.1:5000
+
+pip install -r requirements-dev.txt    # PyTorch + transformers, for training, export and tests
+python -m pytest tests
+python scripts/export_onnx.py          # rebuild the ONNX files from weights/outfit_head.pt
 ```
 
-With Docker (FashionCLIP is baked into the image; the port is 7860, as Hugging Face Spaces expects):
-
-```bash
-docker build -t outfit-compat .
-docker run -p 7860:7860 outfit-compat
-```
-
-The app needs about 1.5 GB of RAM (FashionCLIP plus the head), more than free tiers like Render's 512 MB, so it's set up for a Hugging Face Docker Space.
+Docker: `docker build -t outfit-compat . && docker run -p 5000:5000 outfit-compat`. Deployed on Render's free plan from [`render.yaml`](render.yaml) (one gunicorn worker, about 300 MB of RAM).
 
 ## Repository layout
 
 ```
 app.py                        Flask app: /predict, /mix_and_match, colour tools, news feed
-compat_model.py               OutfitHead (the Transformer) + CompatibilityScorer (FashionCLIP + head)
-weights/                      Trained head (outfit_head.pt, 7 MB) and its config/test metrics
+onnx_scorer.py                What the app runs: int8 FashionCLIP + head with ONNX Runtime
+compat_model.py               OutfitHead (the Transformer) + the PyTorch scorer used for training/export
+scripts/export_onnx.py        PyTorch -> ONNX export and int8 quantisation
+weights/                      Trained head (outfit_head.pt), its config/test metrics, and the ONNX files
 notebooks/                    The Kaggle training and evaluation notebook
 results/                      Results table, all 12 runs, training curve
 tests/                        Model checks

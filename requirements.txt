@@ -1,8 +1,7 @@
---extra-index-url https://download.pytorch.org/whl/cpu
-torch>=2.1.0
-transformers>=4.40.0
+# Serving only: the app runs the exported ONNX models, no PyTorch needed.
+onnxruntime>=1.18
+numpy>=1.24
+Pillow>=9.5.0
 Flask>=3.0.0
 flask-cors>=4.0.0
-Pillow>=9.5.0
-numpy>=1.24.0
 gunicorn>=21.2.0

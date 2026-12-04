@@ -105,10 +105,3 @@ class CompatibilityScorer:
         return full, effects
 
 
-def describe(prob):
-    """Plain-language band for a compatibility probability."""
-    if prob >= 0.75:
-        return "These pieces look like they were chosen to go together."
-    if prob >= 0.5:
-        return "A reasonable match; one piece could be swapped for a better fit."
-    return "The model doesn't see these pieces as a coherent outfit."
