@@ -85,7 +85,9 @@ def main():
     names = [n.name for n in onnx.load(tmp).graph.node if n.op_type in ("MatMul", "Gemm")]
     keep_fp32 = [n for n in names if re.search(r"layers\.(0|11)/", n) or "projection" in n.lower()]
     q = os.path.join(os.path.dirname(tmp), "vision_int8.onnx")
-    quantize_dynamic(tmp, q, weight_type=QuantType.QInt8, nodes_to_exclude=keep_fp32)
+    # MatMul/Gemm only: the patch-embedding Conv would become ConvInteger, which ONNX Runtime's
+    # Linux CPU build doesn't implement (it does on Windows), so it stays fp32 (~9 MB).
+    quantize_dynamic(tmp, q, weight_type=QuantType.QInt8, nodes_to_exclude=keep_fp32, op_types_to_quantize=["MatMul", "Gemm"])
     out_vision = os.path.join(W, "fashionclip_vision_int8.onnx")
     save_split(onnx.load(q), out_vision, max_part_mb=90)
 

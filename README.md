@@ -27,9 +27,9 @@ Polyvore Outfits, **disjoint** split (no item appears in both train and test): 3
 | Serving model | Size | RAM (peak) | AUC | Accuracy |
 |---|---|---|---|---|
 | PyTorch, fp32 FashionCLIP | 600 MB + PyTorch | ~1.5 GB | 85.6 | 78.0% |
-| **ONNX Runtime, int8 FashionCLIP (deployed)** | **140 MB, no PyTorch** | **283 MB** | **84.5** | **76.0%** |
+| **ONNX Runtime, int8 FashionCLIP (deployed)** | **147 MB, no PyTorch** | **under 300 MB** | **86.0** | **78.0%** |
 
-The preprocessing gives the same embeddings as the training notebook (cosine ≥ 0.9996), so the gap to 91.6 comes from these smaller outfits (less evidence per outfit) and the small sample, not from the serving code. Compressing the image encoder to int8 costs about one AUC point and lets the app run in a free 512 MB instance (see [Serving in 512 MB](#serving-in-512-mb)).
+The preprocessing gives the same embeddings as the training notebook (cosine ≥ 0.9996), so the gap to 91.6 comes from these smaller outfits (less evidence per outfit) and the small sample, not from the serving code. The int8 image encoder scores the same as fp32 here (86.0 vs 85.6 is within noise) and lets the app run in a free 512 MB instance (see [Serving in 512 MB](#serving-in-512-mb)).
 
 What the comparison shows: attention over the whole outfit beats reading items in sequence (+1.3 AUC, +4.4 pts FITB on images), and item titles help both models. Per-run numbers are in [`results/all_runs.csv`](results/all_runs.csv); the training curve of the shipped model is below.
 
@@ -54,12 +54,12 @@ item title ─┘                                   │
 
 FashionCLIP plus PyTorch needs about 1.5 GB of RAM, three times a free web instance. [`scripts/export_onnx.py`](scripts/export_onnx.py) exports the serving path to ONNX and the app runs it with ONNX Runtime ([`onnx_scorer.py`](onnx_scorer.py)), with no PyTorch installed:
 
-- **Image encoder:** FashionCLIP's vision tower plus projection, weights quantised to int8 (dynamic quantisation), except the first and last transformer layers and the projection, which stay fp32. Measured on the same 200 real outfits: quantising everything costs ~3 AUC points, per-channel quantisation breaks the model (AUC 61), and this mix stays within ~1 point of fp32.
+- **Image encoder:** FashionCLIP's vision tower plus projection, with the matrix multiplications quantised to int8 (dynamic quantisation), except in the first and last transformer layers and the projection. The patch-embedding convolution also stays fp32: quantised it becomes `ConvInteger`, which ONNX Runtime implements on Windows but not in its Linux CPU build (the first deploy failed on exactly that), and leaving it out also raised embedding agreement with fp32 from 0.955 to 0.985. Measured on the same 200 real outfits: quantising everything costs ~3 AUC points, per-channel quantisation breaks the model (AUC 61), and this mix matches fp32 (86.0 vs 85.6).
 - **Outfit head:** exported with PyTorch's dynamo exporter so the outfit size stays dynamic (the older tracer bakes the traced length into the attention reshapes); it matches PyTorch to 6e-8.
 - **Photo only:** the served head gets zero text embeddings, which the model was trained for (30% text dropout; photo-only test AUC 91.6).
 - The encoder's weights are split into two files under 100 MB each (ONNX external data), so they live in this repo.
 
-Result: 140 MB of model files, 220 MB of RAM idle and 283 MB peak while scoring, about 3 s per outfit on one CPU thread.
+Result: 147 MB of model files, about 215 MB of RAM once loaded and under 300 MB while serving, about 60 ms per photo on a laptop CPU.
 
 ## The web app
 
