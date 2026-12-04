@@ -5,6 +5,8 @@
 [![Hugging Face](https://img.shields.io/badge/encoder-FashionCLIP-yellow.svg)](https://huggingface.co/patrickjohncyh/fashion-clip)
 [![Flask](https://img.shields.io/badge/Flask-3.0+-green.svg)](https://flask.palletsprojects.com/)
 
+**Live demo: [outfit-compatibility.onrender.com](https://outfit-compatibility.onrender.com)** (free instance: the first visit after a quiet spell takes about a minute to wake up).
+
 Upload the pieces of an outfit (top, bottom, shoes, accessory) and the model scores how well they go together. The model is trained on the **Polyvore Outfits** benchmark and reaches **92.5 AUC** and **60.2% fill-in-the-blank accuracy** on its disjoint test split.
 
 ## Results
